@@ -6,10 +6,28 @@ import { useGetMonthlyPurchasesReport } from "@/hooks/reports/monthlyPurchaseRep
 import { useReportPeriod } from "@/hooks/reports/useReportPeriod";
 import { Card } from "@/components/ui/card";
 import { formatReportCurrency, formatReportDate } from "@/utils/reportFormat";
+import { generateReportPDF } from "@/utils/PDF/reportPdf";
 
 export default function MonthPurchasePage() {
   const { period, isValid, setStartDate, setEndDate } = useReportPeriod();
   const reportQuery = useGetMonthlyPurchasesReport(period);
+
+  const handleExportReport = () => {
+    const report = reportQuery.data;
+    if (report) {
+      generateReportPDF({
+        title: "Relatório de Compras",
+        filename: "relatorio-compras.pdf",
+        summary: `Compras: ${report.summary.totalPurchases} | Total: ${formatReportCurrency(report.summary.totalAmount)}`,
+        headers: ["Data", "Fornecedor", "Total"],
+        rows: report.data.map((purchase) => [
+          formatReportDate(purchase.createdAt),
+          purchase.supplier.name,
+          formatReportCurrency(purchase.total),
+        ]),
+      });
+    }
+  };
 
   return (
     <div className="min-h-screen space-y-8 bg-background p-6">
@@ -30,6 +48,8 @@ export default function MonthPurchasePage() {
         onGenerate={() => {
           void reportQuery.refetch();
         }}
+        onExport={handleExportReport}
+        canExport={Boolean(reportQuery.data) && !reportQuery.isError}
       />
 
       {reportQuery.data && !reportQuery.isError && (

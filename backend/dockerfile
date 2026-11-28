@@ -1,26 +1,28 @@
-# 1. Usa uma imagem oficial do Node.js estável
-FROM node:22-alpine
-
+FROM node:22-alpine AS dependencies
 RUN apk add --no-cache openssl
-
-# 2. Cria e define o diretório de trabalho dentro do contêiner
 WORKDIR /app
-
-# 3. Copia os arquivos de dependências
 COPY package*.json ./
 COPY prisma ./prisma/
+RUN npm ci
 
-# 4. Instala as dependências do projeto
-RUN npm install
-
-# 5. Copia o restante do código do backend
+FROM dependencies AS build
 COPY . .
+RUN npm run build
 
-# 6. Gera o client do Prisma (necessário para o seu ORM funcionar)
-RUN npx prisma generate
+FROM node:22-alpine AS production-dependencies
+RUN apk add --no-cache openssl
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
 
-# 7. Compila o TypeScript (se necessário) ou roda direto em modo dev
+FROM node:22-alpine AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+RUN apk add --no-cache openssl
+COPY --from=production-dependencies --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --from=build --chown=node:node /app/package.json ./package.json
+USER node
 EXPOSE 8080
-
-# 8. Comando para iniciar a aplicação
-CMD ["npm", "run", "dev"]
+CMD ["npm", "start"]

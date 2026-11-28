@@ -41,6 +41,12 @@ enum PaymentMethod {
   FIADO
 }
 
+enum ComandaStatus {
+  ABERTA
+  FECHADA
+  CANCELADA
+}
+
 
 //Unidade de medida
 enum UnitMeasure {
@@ -93,6 +99,37 @@ model Supplier {
   purchases    Purchase[]
 }
 
+//Entidade (1:N(comandas)) "mesa" dados : id , numero da mesa , capacidade da mesa , status da mesa , data de criaçao e atualizaçao da mesa
+model BarTable {
+  id        Int      @id @default(autoincrement())
+  number    Int      @unique
+  capacity  Int      @default(4)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  comandas  Comanda[]
+
+  @@map("RestaurantTable")
+}
+
+
+//Entidade (1:N(comandas)) "comandas" dados : id , id da mesa , status da comanda , data de abertura e fechamento da comanda , data de criaçao e atualizaçao da comanda
+model Comanda {
+  id         Int           @id @default(autoincrement())
+  barTableId Int
+  status     ComandaStatus @default(ABERTA)
+  total      Decimal       @default(0) @db.Decimal(10, 2)
+  openedAt   DateTime      @default(now())
+  closedAt   DateTime?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  barTable   BarTable      @relation(fields: [barTableId], references: [id])
+  items      ComandaItem[]
+  stockMovements StockMovement[]
+
+  @@index([barTableId, status])
+}
+
 //Entidade "Product" (1:N(compras e vendas) 1:1(categ) dados : id, nome , descriçao ,categoria , marca , unidade de medida , preço de custo e de venda , status e data de criaçao e venda)
 model Product {
   id              Int              @id @default(autoincrement())
@@ -116,9 +153,30 @@ model Product {
   //Relacionamentos
   purchaseProducts   PurchaseProduct[]
   saleProducts       SaleProducts[]
+  comandaItems       ComandaItem[]
   stockMovements  StockMovement[]
   usuario   User?   @relation(fields: [createdBy], references: [id])
 
+}
+
+//Entidade "Itens da comanda" (N:N entre comanda e produtos) dados : id , id da comanda , id do produto , nome do produto , quantidade , preço unitário e subtotal
+model ComandaItem {
+  id          Int      @id @default(autoincrement())
+  comandaId   Int
+  productId   Int
+  productName String
+  quantity    Int
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  subtotal    Decimal  @db.Decimal(10, 2)
+  cancelledAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  comanda     Comanda  @relation(fields: [comandaId], references: [id])
+  product     Product  @relation(fields: [productId], references: [id])
+  stockMovements StockMovement[]
+
+  @@index([comandaId])
+  @@index([productId])
 }
 
 
@@ -211,6 +269,8 @@ model StockMovement {
   productId     Int
   purchaseId    Int?
   saleId        Int?
+  comandaId     Int?
+  comandaItemId Int?
   movementType  MovementType
   quantity      Int
   observations  String?
@@ -220,9 +280,13 @@ model StockMovement {
   product Product @relation(fields: [productId], references: [id])
   purchase Purchase? @relation(fields: [purchaseId], references: [id])
   sale Sale? @relation(fields: [saleId], references: [id])
+  comanda Comanda? @relation(fields: [comandaId], references: [id])
+  comandaItem ComandaItem? @relation(fields: [comandaItemId], references: [id])
 
 
   @@index([productId])
   @@index([purchaseId])
   @@index([saleId])
+  @@index([comandaId])
+  @@index([comandaItemId])
 }

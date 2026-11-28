@@ -12,12 +12,9 @@ export default function MonthSalePage() {
   const { period, isValid, setStartDate, setEndDate } = useReportPeriod();
   const reportQuery = useGetMonthlySaleReport(period);
 
-  const handleGenerateReport = async () => {
-    if (!isValid) return;
-
-    const result = await reportQuery.refetch();
-    if (result.isSuccess && result.data) {
-      generateSalesReportPDF(result.data);
+  const handleExportReport = () => {
+    if (reportQuery.data) {
+      generateSalesReportPDF(reportQuery.data);
     }
   };
 
@@ -37,7 +34,11 @@ export default function MonthSalePage() {
         error={reportQuery.error?.message}
         onStartDateChange={setStartDate}
         onEndDateChange={setEndDate}
-        onGenerate={handleGenerateReport}
+        onGenerate={() => {
+          void reportQuery.refetch();
+        }}
+        onExport={handleExportReport}
+        canExport={Boolean(reportQuery.data) && !reportQuery.isError}
       />
 
       {reportQuery.data && !reportQuery.isError && (

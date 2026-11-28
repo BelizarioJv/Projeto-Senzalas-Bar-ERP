@@ -151,16 +151,21 @@ Aplicação web → localhost:8080 → Nginx → backend / backend-replica
                                       └→ PostgreSQL (usado pelos backends)
 ```
 
-Na pasta `ERP`, inicie a infraestrutura com:
+Na pasta `ERP`, copie os arquivos `.env.example` para `.env`, configure os
+valores locais e aplique as migrations antes de iniciar os serviços:
 
 ```bash
-docker compose up --build
+docker compose up -d database
+docker compose --profile migration run --rm migrate
+docker compose up --build -d
 ```
 
 A API continua acessível em `http://localhost:8080`, então o endereço local do
 frontend não precisa mudar. A documentação Swagger fica em
 `http://localhost:8080/api-docs`. Para encerrar os containers, use
 `docker compose down`; os dados do PostgreSQL permanecem no volume nomeado.
+O PostgreSQL fica somente na rede interna do Compose; para inspecioná-lo, use
+`docker compose exec database psql -U "$POSTGRES_USER" "$POSTGRES_DB"`.
 
 O Compose espera o PostgreSQL e os backends ficarem saudáveis antes de iniciar
 os serviços dependentes. A tarefa diária que verifica as cobranças mensais roda
@@ -172,6 +177,52 @@ O rate limiter da API ainda mantém contadores em memória por instância; assim
 os limites não são globais quando há mais de uma réplica. Para produção, use
 um armazenamento compartilhado para o rate limiter (por exemplo, Redis) e
 avalie como executar tarefas agendadas em apenas um processo.
+
+### Publicação e autenticação em produção
+
+- CI valida lint, tipos, testes do backend e builds. Push em `dev` aplica
+  migrations e publica no serviço de staging; push em `main` aplica migrations
+  de produção e publica a aplicação. Configure no GitHub os secrets
+  `RENDER_STAGING_DEPLOY_HOOK`, `RENDER_DEPLOY_HOOK`, `VERCEL_TOKEN`,
+  `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID`, além da variável `STAGING_API_URL`.
+  Configure também `PRODUCTION_API_URL` como variável do repositório. O deploy
+  do front aguarda o health check do backend no mesmo ambiente.
+  Não disponibilize a URL/credencial privada do banco ao GitHub Actions.
+- Configure no backend de cada ambiente `JWT_SECRET` (mínimo de 32 caracteres),
+  `DATABASE_URL`, `CORS_ORIGINS` com as origens HTTPS exatas do front-end e
+  `COOKIE_DOMAIN` com o domínio raiz compartilhado (por exemplo,
+  `.exemplo.com`) e `NODE_ENV=production`. A sessão permanece host-only; o
+  domínio do cookie CSRF permite que o front-end nos subdomínios o leia. No
+  provedor do banco, permita conexões somente pela rede privada/allowlist da
+  aplicação. Configure também `NEXT_PUBLIC_API_URL` na Vercel para a API HTTPS.
+  No Render, configure o build para `npm ci && npm run build`, o start para
+  `npm start` e desative a tarefa embutida com
+  `ENABLE_MONTHLY_BILLING_JOB=false` se houver mais de uma instância; nesse
+  cenário, execute a tarefa por um worker/agendador único. Em cada serviço do
+  Render, configure `DATABASE_URL` na rede privada e o Pre-Deploy Command como
+  `npm run migrate:deploy`; o Render só promove a versão se as migrations
+  passarem. Nunca use `.env` local como armazenamento de segredos da hospedagem.
+- O login grava a sessão em cookie `HttpOnly` e usa um cookie CSRF separado
+  para operações que alteram dados. Use domínios próprios sob o mesmo site
+  (por exemplo, `app.exemplo.com` e `api.exemplo.com`) para evitar bloqueio de
+  cookies de terceiros por navegadores. Valide login, expiração e mutações
+  protegidas por CSRF nos navegadores suportados.
+- Para o Compose com TLS, obtenha certificados válidos fora do repositório e
+  coloque `fullchain.pem` e `privkey.pem` em `ERP/certs/` (diretório ignorado
+  pelo Git). Inicie com
+  `docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d`.
+  O override publica apenas as portas TLS/redirect do Nginx; o serviço de banco
+  não publica porta no host.
+- Antes de cada release, gere e retenha um backup do banco. Em staging, restaure
+  periodicamente esse backup em uma base descartável, aplique migrations e
+  valide os fluxos críticos. Em produção, monitore `/health/ready`, logs e
+  alertas após o deploy. Faça rollback da aplicação somente se a migration for
+  compatível com a versão anterior; migrations destrutivas exigem um plano de
+  recuperação específico e restauração validada.
+- Proteja os environments `staging` e `production` no GitHub; exija aprovação
+  manual para `production`. Só aprove após o deploy de `dev`, smoke test de
+  readiness e testes dos fluxos críticos na URL de staging. Antes da migration
+  de produção, confirme o backup recente e o procedimento de restauração.
 
 ### Segurança da API
 

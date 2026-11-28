@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { RequestHandler } from "express";
 import { prisma } from "../database/prisma.js";
 import { HttpError } from "../errors/HttpError.js";
@@ -11,10 +12,7 @@ export class ReportsController {
   monthlyPurchasesReport: RequestHandler = async (req, res, next) => {
     try {
       const { startDate, endDate } = req.query;
-      const { start, endExclusive } = getReportDateRange(
-        startDate,
-        endDate,
-      );
+      const { start, endExclusive } = getReportDateRange(startDate, endDate);
 
       const purchases = await prisma.purchase.findMany({
         where: {
@@ -60,10 +58,7 @@ export class ReportsController {
   monthlySalesReport: RequestHandler = async (req, res, next) => {
     try {
       const { startDate, endDate } = req.query;
-      const { start, endExclusive } = getReportDateRange(
-        startDate,
-        endDate,
-      );
+      const { start, endExclusive } = getReportDateRange(startDate, endDate);
 
       const sales = await prisma.sale.findMany({
         where: {
@@ -212,10 +207,7 @@ export class ReportsController {
       }
 
       const { startDate, endDate } = req.query;
-      const { start, endExclusive } = getReportDateRange(
-        startDate,
-        endDate,
-      );
+      const { start, endExclusive } = getReportDateRange(startDate, endDate);
       const sales = await prisma.sale.findMany({
         where: { createdAt: { gte: start, lt: endExclusive } },
         select: {
@@ -260,6 +252,155 @@ export class ReportsController {
         .slice(0, limit);
 
       res.json({ data });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  //Relatorio de Comandas (filtro por período)
+  comandasReport: RequestHandler = async (req, res, next) => {
+    try {
+      const { start, end, endExclusive } = getReportDateRange(
+        req.query.startDate,
+        req.query.endDate,
+      );
+      const comandas = await prisma.comanda.findMany({
+        where: { openedAt: { gte: start, lt: endExclusive } },
+        include: {
+          barTable: { select: { id: true, number: true } },
+          items: {
+            where: { cancelledAt: null },
+            select: {
+              id: true,
+              productId: true,
+              productName: true,
+              quantity: true,
+              unitPrice: true,
+              subtotal: true,
+              createdAt: true,
+            },
+            orderBy: { createdAt: "asc" },
+          },
+        },
+        orderBy: { openedAt: "desc" },
+      });
+
+      const byTable = new Map<
+        number,
+        {
+          barTableId: number;
+          tableNumber: number;
+          totalComandas: number;
+          closedComandas: number;
+          totalClosedAmount: Prisma.Decimal;
+        }
+      >();
+      let totalClosedAmount = new Prisma.Decimal(0);
+      let closedComandas = 0;
+      let openComandas = 0;
+      let cancelledComandas = 0;
+
+      for (const comanda of comandas) {
+        const tableSummary = byTable.get(comanda.barTableId) ?? {
+          barTableId: comanda.barTableId,
+          tableNumber: comanda.barTable.number,
+          totalComandas: 0,
+          closedComandas: 0,
+          totalClosedAmount: new Prisma.Decimal(0),
+        };
+        tableSummary.totalComandas++;
+
+        if (comanda.status === "FECHADA") {
+          closedComandas++;
+          const amount = new Prisma.Decimal(comanda.total);
+          totalClosedAmount = totalClosedAmount.plus(amount);
+          tableSummary.closedComandas++;
+          tableSummary.totalClosedAmount =
+            tableSummary.totalClosedAmount.plus(amount);
+        } else if (comanda.status === "ABERTA") {
+          openComandas++;
+        } else {
+          cancelledComandas++;
+        }
+
+        byTable.set(comanda.barTableId, tableSummary);
+      }
+
+      res.json({
+        period: { start, end },
+        summary: {
+          totalComandas: comandas.length,
+          openComandas,
+          closedComandas,
+          cancelledComandas,
+          totalClosedAmount: totalClosedAmount.toNumber(),
+        },
+        byTable: Array.from(byTable.values())
+          .map((row) => ({
+            ...row,
+            totalClosedAmount: row.totalClosedAmount.toNumber(),
+          }))
+          .sort((a, b) => a.tableNumber - b.tableNumber),
+        data: comandas,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  // Relatório de Mesas (filtro por período)
+  tablesReport: RequestHandler = async (req, res, next) => {
+    try {
+      const { start, end, endExclusive } = getReportDateRange(
+        req.query.startDate,
+        req.query.endDate,
+      );
+      const tables = await prisma.barTable.findMany({
+        include: {
+          comandas: {
+            where: { openedAt: { gte: start, lt: endExclusive } },
+            select: { status: true, total: true },
+          },
+        },
+        orderBy: { number: "asc" },
+      });
+
+      const data = tables.map((table) => {
+        const closedComandas = table.comandas.filter(
+          (comanda) => comanda.status === "FECHADA",
+        );
+        const totalClosedAmount = closedComandas.reduce(
+          (total, comanda) => total.plus(comanda.total),
+          new Prisma.Decimal(0),
+        );
+
+        return {
+          id: table.id,
+          number: table.number,
+          capacity: table.capacity,
+          isActive: table.isActive,
+          totalComandas: table.comandas.length,
+          closedComandas: closedComandas.length,
+          totalClosedAmount: totalClosedAmount.toNumber(),
+        };
+      });
+
+      res.json({
+        period: { start, end },
+        summary: {
+          totalTables: data.length,
+          usedTables: data.filter((table) => table.totalComandas > 0).length,
+          totalComandas: data.reduce(
+            (total, table) => total + table.totalComandas,
+            0,
+          ),
+          totalClosedAmount: data.reduce(
+            (total, table) => total + table.totalClosedAmount,
+            0,
+          ),
+        },
+        data,
+      });
     } catch (error) {
       next(error);
     }

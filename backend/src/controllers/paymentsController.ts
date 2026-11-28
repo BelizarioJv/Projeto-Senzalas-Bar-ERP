@@ -69,14 +69,12 @@ export const createPixPayment = async (
       qr_code_base64: transactionData?.qr_code_base64,
       ticket_url: transactionData?.ticket_url,
     });
-  } catch (error: any) {
-    console.error("Erro na API do Mercado Pago:", error?.cause || error);
+  } catch (error: unknown) {
+    console.error("Erro na API do Mercado Pago:", error);
 
-    return res.status(error.status || 500).json({
+    return res.status(502).json({
       success: false,
       message: "Falha ao gerar o Pix.",
-      error: error.message || "Erro interno do servidor.",
-      details: error.cause || null,
     });
   }
 };

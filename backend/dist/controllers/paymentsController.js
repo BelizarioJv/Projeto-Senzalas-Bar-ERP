@@ -52,12 +52,10 @@ export const createPixPayment = async (req, res) => {
         });
     }
     catch (error) {
-        console.error("Erro na API do Mercado Pago:", error?.cause || error);
-        return res.status(error.status || 500).json({
+        console.error("Erro na API do Mercado Pago:", error);
+        return res.status(502).json({
             success: false,
             message: "Falha ao gerar o Pix.",
-            error: error.message || "Erro interno do servidor.",
-            details: error.cause || null,
         });
     }
 };

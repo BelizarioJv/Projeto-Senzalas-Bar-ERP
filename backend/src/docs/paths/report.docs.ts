@@ -8,6 +8,8 @@ import {
   ReportsPeriodQuerySchema,
   ReportsTopProductsQuerySchema,
   ReportsTopProductsResponseSchema,
+  ReportsComandaResponseSchema,
+  ReportsTableResponseSchema,
 } from "../schemas/ReportsRequestSchema.js";
 
 
@@ -125,5 +127,45 @@ registry.registerPath({
     401: {
       description: "Erro ao gerar relatório de inventário.",
     },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/reports/comandas",
+  tags: ["Reports"],
+  summary: "Relatório de comandas por período, com resumo por mesa",
+  request: { query: ReportsPeriodQuerySchema },
+  responses: {
+    200: {
+      description: "Comandas e totais por mesa no período.",
+      content: {
+        "application/json": {
+          schema: ReportsComandaResponseSchema,
+        },
+      },
+    },
+    400: { description: "Período inválido." },
+    401: { description: "Usuário não autenticado." },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/reports/tables",
+  tags: ["Reports"],
+  summary: "Resumo de utilização e totais por mesa",
+  request: { query: ReportsPeriodQuerySchema },
+  responses: {
+    200: {
+      description: "Resumo de comandas fechadas agrupado por mesa.",
+      content: {
+        "application/json": {
+          schema: ReportsTableResponseSchema,
+        },
+      },
+    },
+    400: { description: "Período inválido." },
+    401: { description: "Usuário não autenticado." },
   },
 });

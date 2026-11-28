@@ -8,6 +8,8 @@ import "./paths/movimentStock.js";
 import "./paths/sale.docs.js";
 import "./paths/supplier.docs.js";
 import "./paths/report.docs.js";
+import "./paths/table.docs.js";
+import "./paths/comanda.docs.js";
 export const generator = new OpenApiGeneratorV3(registry.definitions);
 export const openApiDocument = generator.generateDocument({
     openapi: "3.0.0",

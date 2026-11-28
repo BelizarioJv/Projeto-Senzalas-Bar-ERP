@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactNode } from "react";
-import { Calendar } from "lucide-react";
+import { Calendar, Download } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { ReportPeriod } from "@/types/report";
 
@@ -13,6 +13,8 @@ interface ReportPeriodFilterProps {
   onStartDateChange: (value: string) => void;
   onEndDateChange: (value: string) => void;
   onGenerate: () => void | Promise<void>;
+  onExport?: () => void;
+  canExport?: boolean;
   children?: ReactNode;
 }
 
@@ -24,6 +26,8 @@ export function ReportPeriodFilter({
   onStartDateChange,
   onEndDateChange,
   onGenerate,
+  onExport,
+  canExport = false,
   children,
 }: ReportPeriodFilterProps) {
   return (
@@ -67,6 +71,16 @@ export function ReportPeriodFilter({
           className="rounded bg-primary px-4 py-2 text-white transition hover:bg-primary/90 disabled:opacity-50">
           {isFetching ? "Buscando..." : "Gerar Relatório"}
         </button>
+        {onExport && (
+          <button
+            type="button"
+            onClick={onExport}
+            disabled={!canExport || isFetching}
+            className="inline-flex items-center gap-2 rounded border border-primary px-4 py-2 text-primary transition hover:bg-primary/10 disabled:opacity-50">
+            <Download size={16} />
+            Exportar PDF
+          </button>
+        )}
       </div>
       {!isValid && (
         <p className="text-sm text-red-600" role="alert">

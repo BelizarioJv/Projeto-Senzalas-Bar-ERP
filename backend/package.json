@@ -11,6 +11,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "prisma generate && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "migrate:deploy": "prisma migrate deploy",
     "start": "node dist/server.js",
     "test": "vitest run",
     "test:watch": "vitest"

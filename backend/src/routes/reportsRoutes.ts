@@ -22,3 +22,9 @@ reportsRouter.get("/inventory", reportsController.inventoryReport);
 
 // GET /reports/top-products - Relatório de produtos mais vendidos
 reportsRouter.get("/top-products", reportsController.topProductsReport);
+
+// GET /reports/comandas - Comandas e totais por mesa no período
+reportsRouter.get("/comandas", reportsController.comandasReport);
+
+// GET /reports/tables - Utilização e totais agrupados por mesa
+reportsRouter.get("/tables", reportsController.tablesReport);

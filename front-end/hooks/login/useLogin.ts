@@ -5,9 +5,8 @@ import { toast } from "sonner";
 export function useLoginForm() {
   const loginMutation = useMutation({
     mutationFn: login,
-    onSuccess: (data) => {
+    onSuccess: () => {
       toast.success("Login feito com sucesso");
-      console.log("Login realizado com sucesso:", data);
     },
     onError: (error) => {
       toast.error("Erro ao fazer login");

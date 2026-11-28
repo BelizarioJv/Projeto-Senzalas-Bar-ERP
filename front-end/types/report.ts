@@ -81,3 +81,84 @@ export interface topSellingProductsReportResponse {
     totalRevenue: number;
   }[];
 }
+
+export interface comandaReportResponse {
+  period: {
+    start: string;
+    end: string;
+  };
+  summary: {
+    totalComandas: number;
+    openComandas: number;
+    closedComandas: number;
+    cancelledComandas: number;
+    totalClosedAmount: number;
+  };
+  byTable: {
+    barTableId: number;
+    tableNumber: number;
+    totalComandas: number;
+    closedComandas: number;
+    totalClosedAmount: number;
+  }[];
+  data: {
+    id: number;
+    status: "ABERTA" | "FECHADA" | "CANCELADA";
+    total: ReportNumeric;
+    openedAt: string;
+    closedAt: string | null;
+    barTable: {
+      id: number;
+      number: number;
+    };
+    items: {
+      id: number;
+      productId: number;
+      productName: string;
+      quantity: number;
+      unitPrice: ReportNumeric;
+      subtotal: ReportNumeric;
+      createdAt: string;
+    }[];
+  }[];
+}
+
+export interface tableReportResponse {
+  period: {
+    start: string;
+    end: string;
+  };
+  summary: {
+    totalTables: number;
+    usedTables: number;
+    totalComandas: number;
+    totalClosedAmount: number;
+  };
+  data: {
+    id: number;
+    number: number;
+    capacity: number;
+    isActive: boolean;
+    totalComandas: number;
+    closedComandas: number;
+    totalClosedAmount: number;
+  }[];
+}
+
+export interface inventoryReportProduct {
+  id: number;
+  name: string;
+  currentQuantity: number;
+  minimumQuantity: number;
+  salePrice: ReportNumeric;
+}
+
+export interface inventoryReportResponse {
+  summary: {
+    totalProducts: number;
+    lowStockCount: number;
+    totalInventoryValue: number;
+  };
+  lowStockProducts: inventoryReportProduct[];
+  data: inventoryReportProduct[];
+}

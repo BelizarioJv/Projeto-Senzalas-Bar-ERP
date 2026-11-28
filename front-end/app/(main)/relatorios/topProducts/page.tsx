@@ -7,11 +7,30 @@ import { useGetTopProductsReport } from "@/hooks/reports/topProductsReport";
 import { useReportPeriod } from "@/hooks/reports/useReportPeriod";
 import { Card } from "@/components/ui/card";
 import { formatReportCurrency } from "@/utils/reportFormat";
+import { generateReportPDF } from "@/utils/PDF/reportPdf";
 
 export default function TopProductsPage() {
   const { period, isValid, setStartDate, setEndDate } = useReportPeriod();
   const [limit, setLimit] = useState(10);
   const reportQuery = useGetTopProductsReport({ ...period, limit });
+
+  const handleExportReport = () => {
+    const report = reportQuery.data;
+    if (report) {
+      generateReportPDF({
+        title: "Produtos Mais Vendidos",
+        filename: "produtos-mais-vendidos.pdf",
+        summary: `Período: ${period.startDate} a ${period.endDate} | Top ${limit}`,
+        headers: ["Posição", "Produto", "Unidades vendidas", "Receita"],
+        rows: report.data.map((product, index) => [
+          String(index + 1),
+          product.productName,
+          String(product.totalQuantitySold),
+          formatReportCurrency(product.totalRevenue),
+        ]),
+      });
+    }
+  };
 
   return (
     <div className="min-h-screen space-y-8 bg-background p-6">
@@ -31,7 +50,9 @@ export default function TopProductsPage() {
         onEndDateChange={setEndDate}
         onGenerate={() => {
           void reportQuery.refetch();
-        }}>
+        }}
+        onExport={handleExportReport}
+        canExport={Boolean(reportQuery.data) && !reportQuery.isError}>
         <div className="flex flex-col gap-1">
           <label htmlFor="report-limit" className="text-sm font-medium">
             Quantidade:

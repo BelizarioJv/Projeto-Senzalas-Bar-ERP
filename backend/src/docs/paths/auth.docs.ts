@@ -22,7 +22,8 @@ registry.registerPath({
 
   responses: {
     200: {
-      description: "Login realizado.",
+      description:
+        "Login realizado. Define cookies de sessão HttpOnly e token CSRF.",
     },
 
     401: {

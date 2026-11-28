@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 
 export default async function RootPage() {
   const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
+  const session = cookieStore.get("erp_session")?.value;
 
-  if (!token) {
+  if (!session) {
     redirect("/login");
   }
 

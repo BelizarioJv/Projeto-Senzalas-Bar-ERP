@@ -1,7 +1,7 @@
 import { HttpError } from "../errors/HttpError.js";
 import { ZodError } from "zod";
 // Middleware de tratamento de erro
-export const errorHandler = (err, req, res, next) => {
+export const errorHandler = (err, req, res, _next) => {
     // 1. Tratamento para erros de validação do Zod
     if (err instanceof ZodError) {
         return res.status(400).json({
@@ -14,12 +14,20 @@ export const errorHandler = (err, req, res, next) => {
     }
     // 2. Tratamento para seus erros customizados (HttpError)
     if (err instanceof HttpError) {
+        if (err.status >= 500) {
+            console.error("Internal API error", {
+                method: req.method,
+                path: req.path,
+                error: err,
+            });
+            return res.status(500).json({ message: "Erro interno do servidor." });
+        }
         return res.status(err.status).json({ message: err.message });
     }
-    // 3. Tratamento para erros nativos do JavaScript/Node (ex: Prisma ou JWT)
-    if (err instanceof Error) {
-        return res.status(500).json({ message: err.message });
-    }
-    // Fallback para erros desconhecidos
-    return res.status(500).json({ message: "internal server error" });
+    console.error("Unhandled API error", {
+        method: req.method,
+        path: req.path,
+        error: err,
+    });
+    return res.status(500).json({ message: "Erro interno do servidor." });
 };

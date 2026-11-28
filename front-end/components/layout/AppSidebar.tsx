@@ -338,6 +338,27 @@ export function AppSidebar() {
                       Produtos Mais Vendidos
                     </Link>
                   </li>
+                  <li>
+                    <Link
+                      href={`/relatorios/comandas`}
+                      className="inline-flex items-center w-full gap-2 px-2 py-1 bg-accent text-accent-foreground rounded-sm hover:bg-gray-30 transition">
+                      Comandas
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href={`/relatorios/tables`}
+                      className="inline-flex items-center w-full gap-2 px-2 py-1 bg-accent text-accent-foreground rounded-sm hover:bg-gray-30 transition">
+                      Mesas
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href={`/relatorios/inventory`}
+                      className="inline-flex items-center w-full gap-2 px-2 py-1 bg-accent text-accent-foreground rounded-sm hover:bg-gray-30 transition">
+                      Inventário
+                    </Link>
+                  </li>
                 </ul>
               )}
             </li>

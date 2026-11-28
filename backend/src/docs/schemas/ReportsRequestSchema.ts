@@ -161,19 +161,17 @@ export const ReportsTopProductsResponseSchema = z.object({
 const ProductInventorySchema = z.object({
   id: z.number().int().positive().openapi({ description: "ID do produto" }),
   name: z.string().openapi({ description: "Nome do produto" }),
-  quantity: z
+  currentQuantity: z
     .number()
     .int()
     .openapi({ description: "Quantidade atual em estoque" }),
-  minQuantity: z
+  minimumQuantity: z
     .number()
     .int()
-    .nullable()
     .openapi({ description: "Quantidade mínima de segurança" }),
-  price: z
-    .number()
-    .nonnegative()
-    .openapi({ description: "Preço base do produto" }),
+  salePrice: z
+    .union([z.number(), z.string()])
+    .openapi({ description: "Preço de venda usado para estimar o valor do estoque" }),
 });
 
 // Schema para o relatório de inventário, incluindo produtos com estoque baixo
@@ -201,4 +199,71 @@ export const ReportsInventoryResponseSchema = z.object({
   data: z.array(ProductInventorySchema).openapi({
     description: "Lista de todos os produtos do estoque",
   }),
+});
+
+const ReportAmountSchema = z.union([z.number(), z.string()]);
+
+const TableComandaReportRowSchema = z.object({
+  barTableId: z.number().int().positive(),
+  tableNumber: z.number().int().positive(),
+  totalComandas: z.number().int().nonnegative(),
+  closedComandas: z.number().int().nonnegative(),
+  totalClosedAmount: z.number().nonnegative(),
+});
+
+const ComandaReportItemSchema = z.object({
+  id: z.number().int().positive(),
+  productId: z.number().int().positive(),
+  productName: z.string(),
+  quantity: z.number().int().positive(),
+  unitPrice: ReportAmountSchema,
+  subtotal: ReportAmountSchema,
+  createdAt: z.string(),
+});
+
+const ComandaReportEntrySchema = z.object({
+  id: z.number().int().positive(),
+  status: z.enum(["ABERTA", "FECHADA", "CANCELADA"]),
+  total: ReportAmountSchema,
+  openedAt: z.string(),
+  closedAt: z.string().nullable(),
+  barTable: z.object({
+    id: z.number().int().positive(),
+    number: z.number().int().positive(),
+  }),
+  items: ComandaReportItemSchema.array(),
+});
+
+export const ReportsComandaResponseSchema = z.object({
+  period: z.object({ start: z.string(), end: z.string() }),
+  summary: z.object({
+    totalComandas: z.number().int().nonnegative(),
+    openComandas: z.number().int().nonnegative(),
+    closedComandas: z.number().int().nonnegative(),
+    cancelledComandas: z.number().int().nonnegative(),
+    totalClosedAmount: z.number().nonnegative(),
+  }),
+  byTable: TableComandaReportRowSchema.array(),
+  data: ComandaReportEntrySchema.array(),
+});
+
+const TableReportRowSchema = z.object({
+  id: z.number().int().positive(),
+  number: z.number().int().positive(),
+  capacity: z.number().int().positive(),
+  isActive: z.boolean(),
+  totalComandas: z.number().int().nonnegative(),
+  closedComandas: z.number().int().nonnegative(),
+  totalClosedAmount: z.number().nonnegative(),
+});
+
+export const ReportsTableResponseSchema = z.object({
+  period: z.object({ start: z.string(), end: z.string() }),
+  summary: z.object({
+    totalTables: z.number().int().nonnegative(),
+    usedTables: z.number().int().nonnegative(),
+    totalComandas: z.number().int().nonnegative(),
+    totalClosedAmount: z.number().nonnegative(),
+  }),
+  data: TableReportRowSchema.array(),
 });

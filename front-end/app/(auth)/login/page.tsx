@@ -40,10 +40,9 @@ export default function LoginPage() {
     loginMutation.mutate(values, {
       onSuccess: () => {
         toast.success("Bem-vindo ao Senzalas Bar!");
-        router.replace("/");
+        router.replace("/home");
       },
       onError: (error: unknown) => {
-        console.error("Erro ao fazer login", error);
         toast.error(
           (isAxiosError<{ message?: string }>(error)
             ? error.response?.data?.message

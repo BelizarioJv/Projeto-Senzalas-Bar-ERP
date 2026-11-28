@@ -6,10 +6,31 @@ import { useGetFinancialReport } from "@/hooks/reports/financialReport";
 import { useReportPeriod } from "@/hooks/reports/useReportPeriod";
 import { Card } from "@/components/ui/card";
 import { formatReportCurrency } from "@/utils/reportFormat";
+import { generateReportPDF } from "@/utils/PDF/reportPdf";
 
 export default function MonthProfitPage() {
   const { period, isValid, setStartDate, setEndDate } = useReportPeriod();
   const reportQuery = useGetFinancialReport(period);
+
+  const handleExportReport = () => {
+    const report = reportQuery.data;
+    if (report) {
+      const { summary } = report;
+      generateReportPDF({
+        title: "Resumo Financeiro",
+        filename: "resumo-financeiro.pdf",
+        summary: `Período: ${report.period.start} a ${report.period.end}`,
+        headers: ["Indicador", "Valor"],
+        rows: [
+          ["Vendas", String(summary.salesCount)],
+          ["Faturamento", formatReportCurrency(summary.totalRevenue)],
+          ["Compras", String(summary.purchasesCount)],
+          ["Despesas", formatReportCurrency(summary.totalExpenses)],
+          ["Resultado líquido", formatReportCurrency(summary.netProfit)],
+        ],
+      });
+    }
+  };
 
   return (
     <div className="min-h-screen space-y-8 bg-background p-6">
@@ -30,6 +51,8 @@ export default function MonthProfitPage() {
         onGenerate={() => {
           void reportQuery.refetch();
         }}
+        onExport={handleExportReport}
+        canExport={Boolean(reportQuery.data) && !reportQuery.isError}
       />
 
       {reportQuery.data && !reportQuery.isError && (

@@ -7,6 +7,9 @@ import {
   financialReportResponse,
   topSellingProductsReportResponse,
   topSellingProductsReportRequest,
+  comandaReportResponse,
+  tableReportResponse,
+  inventoryReportResponse,
 } from "@/types/report";
 
 export const reportService = {
@@ -57,6 +60,42 @@ export const reportService = {
       const response = await api.get<topSellingProductsReportResponse>(
         "/reports/top-products",
         { params: filters },
+      );
+      return response.data;
+    } catch (error) {
+      handleAxiosError(error);
+    }
+  },
+  // Relatório de comandas
+  getComandaReport: async (filters: filtersReportRequest) => {
+    try {
+      const response = await api.get<comandaReportResponse>(
+        "/reports/comandas",
+        { params: filters },
+      );
+      return response.data;
+    } catch (error) {
+      handleAxiosError(error);
+    }
+  },
+
+  // Relatório de mesas
+  getTableReport: async (filters: filtersReportRequest) => {
+    try {
+      const response = await api.get<tableReportResponse>("/reports/tables", {
+        params: filters,
+      });
+      return response.data;
+    } catch (error) {
+      handleAxiosError(error);
+    }
+  },
+
+  // Relatório de inventário
+  getInventoryReport: async () => {
+    try {
+      const response = await api.get<inventoryReportResponse>(
+        "/reports/inventory",
       );
       return response.data;
     } catch (error) {

@@ -1,5 +1,7 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../database/prisma.js";
-import { getStartOfMonth, getEndOfMonth } from "../utils/date.js";
+import { HttpError } from "../errors/HttpError.js";
+import { getReportDateRange } from "../utils/reportDateRange.js";
 export class ReportsController {
     /**
      * Relatório de compras (filtro por período)
@@ -8,13 +10,12 @@ export class ReportsController {
     monthlyPurchasesReport = async (req, res, next) => {
         try {
             const { startDate, endDate } = req.query;
-            const start = startDate ? new Date(String(startDate)) : getStartOfMonth();
-            const end = endDate ? new Date(String(endDate)) : getEndOfMonth();
+            const { start, endExclusive } = getReportDateRange(startDate, endDate);
             const purchases = await prisma.purchase.findMany({
                 where: {
                     createdAt: {
                         gte: start,
-                        ...(end && { lte: end }),
+                        lt: endExclusive,
                     },
                 },
                 include: {
@@ -49,13 +50,12 @@ export class ReportsController {
     monthlySalesReport = async (req, res, next) => {
         try {
             const { startDate, endDate } = req.query;
-            const start = startDate ? new Date(String(startDate)) : getStartOfMonth();
-            const end = endDate ? new Date(String(endDate)) : getEndOfMonth();
+            const { start, endExclusive } = getReportDateRange(startDate, endDate);
             const sales = await prisma.sale.findMany({
                 where: {
                     createdAt: {
                         gte: start,
-                        ...(end && { lte: end }),
+                        lt: endExclusive,
                     },
                 },
                 include: {
@@ -90,11 +90,10 @@ export class ReportsController {
     financialSummaryReport = async (req, res, next) => {
         try {
             const { startDate, endDate } = req.query;
-            const start = startDate ? new Date(String(startDate)) : getStartOfMonth();
-            const end = endDate ? new Date(String(endDate)) : getEndOfMonth();
+            const { start, end, endExclusive } = getReportDateRange(startDate, endDate);
             const dateFilter = {
                 gte: start,
-                ...(end && { lte: end }),
+                lt: endExclusive,
             };
             const [salesAggregate, purchasesAggregate] = await Promise.all([
                 prisma.sale.aggregate({
@@ -160,37 +159,174 @@ export class ReportsController {
     };
     /**
      * Relatório de Produtos Mais Vendidos
-     * GET /reports/top-products?limit=10
+     * GET /reports/top-products?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD&limit=10
      */
     topProductsReport = async (req, res, next) => {
         try {
-            const limit = Number(req.query.limit) || 10;
-            const topProducts = await prisma.saleProducts.groupBy({
-                by: ["productId"],
-                _sum: {
-                    quantity: true,
-                },
-                orderBy: {
-                    _sum: {
-                        quantity: "desc",
+            const rawLimit = req.query.limit;
+            let limit = 10;
+            if (rawLimit !== undefined) {
+                if (typeof rawLimit !== "string" ||
+                    !/^\d+$/.test(rawLimit) ||
+                    Number(rawLimit) < 1 ||
+                    Number(rawLimit) > 100) {
+                    throw new HttpError(400, "limit deve ser um inteiro entre 1 e 100.");
+                }
+                limit = Number(rawLimit);
+            }
+            const { startDate, endDate } = req.query;
+            const { start, endExclusive } = getReportDateRange(startDate, endDate);
+            const sales = await prisma.sale.findMany({
+                where: { createdAt: { gte: start, lt: endExclusive } },
+                select: {
+                    products: {
+                        select: {
+                            productId: true,
+                            quantity: true,
+                            subtotal: true,
+                            product: { select: { name: true } },
+                        },
                     },
                 },
-                take: limit,
             });
-            // Busca os detalhes dos produtos agrupados
-            const productIds = topProducts.map((p) => p.productId);
-            const productDetails = await prisma.product.findMany({
-                where: { id: { in: productIds } },
-                select: { id: true, name: true, salePrice: true },
+            const totalsByProduct = new Map();
+            for (const sale of sales) {
+                for (const item of sale.products) {
+                    const totals = totalsByProduct.get(item.productId) ?? {
+                        productName: item.product.name,
+                        totalQuantitySold: 0,
+                        totalRevenue: 0,
+                    };
+                    totals.totalQuantitySold += item.quantity;
+                    totals.totalRevenue += Number(item.subtotal) || 0;
+                    totalsByProduct.set(item.productId, totals);
+                }
+            }
+            const data = Array.from(totalsByProduct, ([productId, totals]) => ({
+                productId,
+                ...totals,
+            }))
+                .sort((a, b) => b.totalQuantitySold - a.totalQuantitySold ||
+                a.productName.localeCompare(b.productName))
+                .slice(0, limit);
+            res.json({ data });
+        }
+        catch (error) {
+            next(error);
+        }
+    };
+    //Relatorio de Comandas (filtro por período)
+    comandasReport = async (req, res, next) => {
+        try {
+            const { start, end, endExclusive } = getReportDateRange(req.query.startDate, req.query.endDate);
+            const comandas = await prisma.comanda.findMany({
+                where: { openedAt: { gte: start, lt: endExclusive } },
+                include: {
+                    barTable: { select: { id: true, number: true } },
+                    items: {
+                        where: { cancelledAt: null },
+                        select: {
+                            id: true,
+                            productId: true,
+                            productName: true,
+                            quantity: true,
+                            unitPrice: true,
+                            subtotal: true,
+                            createdAt: true,
+                        },
+                        orderBy: { createdAt: "asc" },
+                    },
+                },
+                orderBy: { openedAt: "desc" },
             });
-            const result = topProducts.map((item) => {
-                const product = productDetails.find((p) => p.id === item.productId);
+            const byTable = new Map();
+            let totalClosedAmount = new Prisma.Decimal(0);
+            let closedComandas = 0;
+            let openComandas = 0;
+            let cancelledComandas = 0;
+            for (const comanda of comandas) {
+                const tableSummary = byTable.get(comanda.barTableId) ?? {
+                    barTableId: comanda.barTableId,
+                    tableNumber: comanda.barTable.number,
+                    totalComandas: 0,
+                    closedComandas: 0,
+                    totalClosedAmount: new Prisma.Decimal(0),
+                };
+                tableSummary.totalComandas++;
+                if (comanda.status === "FECHADA") {
+                    closedComandas++;
+                    const amount = new Prisma.Decimal(comanda.total);
+                    totalClosedAmount = totalClosedAmount.plus(amount);
+                    tableSummary.closedComandas++;
+                    tableSummary.totalClosedAmount =
+                        tableSummary.totalClosedAmount.plus(amount);
+                }
+                else if (comanda.status === "ABERTA") {
+                    openComandas++;
+                }
+                else {
+                    cancelledComandas++;
+                }
+                byTable.set(comanda.barTableId, tableSummary);
+            }
+            res.json({
+                period: { start, end },
+                summary: {
+                    totalComandas: comandas.length,
+                    openComandas,
+                    closedComandas,
+                    cancelledComandas,
+                    totalClosedAmount: totalClosedAmount.toNumber(),
+                },
+                byTable: Array.from(byTable.values())
+                    .map((row) => ({
+                    ...row,
+                    totalClosedAmount: row.totalClosedAmount.toNumber(),
+                }))
+                    .sort((a, b) => a.tableNumber - b.tableNumber),
+                data: comandas,
+            });
+        }
+        catch (error) {
+            next(error);
+        }
+    };
+    // Relatório de Mesas (filtro por período)
+    tablesReport = async (req, res, next) => {
+        try {
+            const { start, end, endExclusive } = getReportDateRange(req.query.startDate, req.query.endDate);
+            const tables = await prisma.barTable.findMany({
+                include: {
+                    comandas: {
+                        where: { openedAt: { gte: start, lt: endExclusive } },
+                        select: { status: true, total: true },
+                    },
+                },
+                orderBy: { number: "asc" },
+            });
+            const data = tables.map((table) => {
+                const closedComandas = table.comandas.filter((comanda) => comanda.status === "FECHADA");
+                const totalClosedAmount = closedComandas.reduce((total, comanda) => total.plus(comanda.total), new Prisma.Decimal(0));
                 return {
-                    product,
-                    totalSold: item._sum.quantity,
+                    id: table.id,
+                    number: table.number,
+                    capacity: table.capacity,
+                    isActive: table.isActive,
+                    totalComandas: table.comandas.length,
+                    closedComandas: closedComandas.length,
+                    totalClosedAmount: totalClosedAmount.toNumber(),
                 };
             });
-            res.json({ data: result });
+            res.json({
+                period: { start, end },
+                summary: {
+                    totalTables: data.length,
+                    usedTables: data.filter((table) => table.totalComandas > 0).length,
+                    totalComandas: data.reduce((total, table) => total + table.totalComandas, 0),
+                    totalClosedAmount: data.reduce((total, table) => total + table.totalClosedAmount, 0),
+                },
+                data,
+            });
         }
         catch (error) {
             next(error);

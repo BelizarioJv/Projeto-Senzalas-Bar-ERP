@@ -20,13 +20,17 @@ export function authenticatedRequest(app: express.Express) {
   const token = jwt.sign({ id: 7 }, testJwtSecret);
   const authorization = `Bearer ${token}`;
 
-  const withToken = (method: "get" | "post" | "put" | "delete", path: string) =>
+  const withToken = (
+    method: "get" | "post" | "put" | "patch" | "delete",
+    path: string,
+  ) =>
     request(app)[method](path).set("Authorization", authorization);
 
   return {
     get: (path: string) => withToken("get", path),
     post: (path: string) => withToken("post", path),
     put: (path: string) => withToken("put", path),
+    patch: (path: string) => withToken("patch", path),
     delete: (path: string) => withToken("delete", path),
   };
 }

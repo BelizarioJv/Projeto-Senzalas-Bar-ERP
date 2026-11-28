@@ -6,34 +6,127 @@ on:
   pull_request:
     branches: [main, dev]
 
+permissions:
+  contents: read
+
 jobs:
-  # ==========================================
-  # 1. TESTES E DEPLOY DO FRONT-END (VERCEL)
-  # ==========================================
   frontend-ci:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: ./front-end # Apontando para sua pasta front-end
-
+        working-directory: ./front-end
     steps:
-      - name: Checkout do código
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: "npm"
-          cache-dependency-path: "./front-end/package-lock.json"
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ./front-end/package-lock.json
 
-      - name: Instalar dependências
+      - name: Install dependencies
         run: npm ci
 
-      - name: Rodar Testes do Front-end
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Production build
+        run: npm run build
+
+  backend-ci:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ./backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Test
         run: npm test
 
-      - name: Testar Deploy / Preview na Vercel
+      - name: Production build
+        run: npm run build
+
+  backend-staging-deploy:
+    needs: backend-ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    environment: staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy backend to staging
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK }}
+        run: |
+          test -n "$RENDER_DEPLOY_HOOK" || { echo "Missing staging deploy hook."; exit 1; }
+          curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK"
+
+      - name: Wait for staging readiness
+        env:
+          STAGING_API_URL: ${{ vars.STAGING_API_URL }}
+        run: |
+          test -n "$STAGING_API_URL" || { echo "Missing STAGING_API_URL."; exit 1; }
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error "$STAGING_API_URL/health/ready"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Staging did not become ready in time."
+          exit 1
+
+  backend-deploy:
+    needs: backend-ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy backend to Render
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          test -n "$RENDER_DEPLOY_HOOK" || { echo "Missing production deploy hook."; exit 1; }
+          curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK"
+
+      - name: Wait for production readiness
+        env:
+          PRODUCTION_API_URL: ${{ vars.PRODUCTION_API_URL }}
+        run: |
+          test -n "$PRODUCTION_API_URL" || { echo "Missing PRODUCTION_API_URL."; exit 1; }
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error "$PRODUCTION_API_URL/health/ready"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Production did not become ready in time."
+          exit 1
+
+  frontend-preview-deploy:
+    needs: [frontend-ci, backend-staging-deploy]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.backend-staging-deploy.result == 'success'
+    environment: preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy preview to Vercel
         uses: amondnet/vercel-action@v25
         with:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
@@ -41,42 +134,19 @@ jobs:
           vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           working-directory: ./front-end
-          # Gera Preview em Pull Request e Deploy de Produção no Push na branch main
-          vercel-args: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--prod' || '' }}
 
-  # ==========================================
-  # 2. TESTES E DEPLOY DO BACKEND (RENDER)
-  # ==========================================
-  backend-ci:
+  frontend-production-deploy:
+    needs: [frontend-ci, backend-deploy]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.backend-deploy.result == 'success'
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./backend # Apontando para sua pasta backend
-
     steps:
-      - name: Checkout do código
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Deploy production to Vercel
+        uses: amondnet/vercel-action@v25
         with:
-          node-version: 20
-          cache: "npm"
-          cache-dependency-path: "./backend/package-lock.json"
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: ./front-end
+          vercel-args: --prod
 
-      - name: Instalar dependências
-        run: npm ci
-
-      - name: Verificação de Tipos e Linter (TypeScript)
-        run: npm run lint --if-present
-
-      - name: Rodar Testes do Backend
-        run: npm test
-
-      - name: Validar Build do Backend
-        run: npm run build
-
-      - name: Acionar Deploy na Render
-        # Executa tanto em Pull Request quanto em Push para testar o gatilho de deploy
-        run: |
-          curl -X POST ${{ secrets.RENDER_DEPLOY_HOOK }}
