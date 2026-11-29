@@ -14,6 +14,8 @@ import {
   ChevronDown,
   Users,
   ScrollText,
+  Armchair,
+  ClipboardList,
 } from "lucide-react";
 import {
   Sidebar,
@@ -250,33 +252,42 @@ export function AppSidebar() {
           </ul>
         </SidebarGroup>
 
-        {/* DASHBOARD */}
+        {/* MESAS E COMANDAS */}
         <SidebarGroup>
           <ul className="space-y-2">
             <li>
               <button
-                onClick={() => toggleMenu("dashboard")}
+                onClick={() => toggleMenu("mesas-comandas")}
                 className="w-full flex items-center justify-between gap-2 p-2 rounded hover:bg-gray-400 transition">
                 <span className="flex items-center gap-2">
-                  <LayoutDashboard size={20} />
-                  {open && "Dashboard"}
+                  <Armchair size={20} />
+                  {open && "Mesas e Comandas"}
                 </span>
                 {open && (
                   <ChevronDown
                     size={16}
                     className={`transition-transform ${
-                      expandedMenu === "dashboard" ? "rotate-180" : ""
+                      expandedMenu === "mesas-comandas" ? "rotate-180" : ""
                     }`}
                   />
                 )}
               </button>
-              {expandedMenu === "dashboard" && open && (
+              {expandedMenu === "mesas-comandas" && open && (
                 <ul className="mt-2 ml-4 space-y-1 border-l border-gray-500 pl-3">
                   <li>
                     <Link
-                      href={`/dashboard`}
+                      href="/mesas"
                       className="inline-flex items-center w-full gap-2 px-2 py-1 bg-accent text-accent-foreground rounded-sm hover:bg-gray-30 transition">
-                      Dashboard
+                      <Armchair size={16} />
+                      Mesas
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/comandas"
+                      className="inline-flex items-center w-full gap-2 px-2 py-1 bg-accent text-accent-foreground rounded-sm hover:bg-gray-30 transition">
+                      <ClipboardList size={16} />
+                      Comandas
                     </Link>
                   </li>
                 </ul>
@@ -357,6 +368,41 @@ export function AppSidebar() {
                       href={`/relatorios/inventory`}
                       className="inline-flex items-center w-full gap-2 px-2 py-1 bg-accent text-accent-foreground rounded-sm hover:bg-gray-30 transition">
                       Inventário
+                    </Link>
+                  </li>
+                </ul>
+              )}
+            </li>
+          </ul>
+        </SidebarGroup>
+
+        {/* DASHBOARD */}
+        <SidebarGroup>
+          <ul className="space-y-2">
+            <li>
+              <button
+                onClick={() => toggleMenu("dashboard")}
+                className="w-full flex items-center justify-between gap-2 p-2 rounded hover:bg-gray-400 transition">
+                <span className="flex items-center gap-2">
+                  <LayoutDashboard size={20} />
+                  {open && "Dashboard"}
+                </span>
+                {open && (
+                  <ChevronDown
+                    size={16}
+                    className={`transition-transform ${
+                      expandedMenu === "dashboard" ? "rotate-180" : ""
+                    }`}
+                  />
+                )}
+              </button>
+              {expandedMenu === "dashboard" && open && (
+                <ul className="mt-2 ml-4 space-y-1 border-l border-gray-500 pl-3">
+                  <li>
+                    <Link
+                      href={`/dashboard`}
+                      className="inline-flex items-center w-full gap-2 px-2 py-1 bg-accent text-accent-foreground rounded-sm hover:bg-gray-30 transition">
+                      Dashboard
                     </Link>
                   </li>
                 </ul>
