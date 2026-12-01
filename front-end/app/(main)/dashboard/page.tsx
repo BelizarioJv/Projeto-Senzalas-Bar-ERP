@@ -4,6 +4,7 @@ import { AppCard } from "@/components/layout/AppCard";
 import { Loading } from "@/components/layout/Loading";
 import { Error } from "@/components/layout/Error";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DashboardCharts } from "@/components/dashboard/DashboardCharts";
 import { useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useDashboard } from "@/hooks/dashboard/useDashboard";
@@ -54,6 +55,8 @@ export default function DashboardPage() {
           value={dashboard.monthSales.toFixed(0)}
         />
       </div>
+
+      <DashboardCharts />
 
       {/* Movimentações */}
       <Card>

@@ -177,6 +177,9 @@ export class SaleController {
           .div(100)
           .toDecimalPlaces(2);
         const total = subtotal.minus(discountValue).toDecimalPlaces(2);
+        if (body.payment === "PIX" && total.lte(0)) {
+          throw new HttpError(400, "O valor do Pix deve ser maior que zero.");
+        }
 
         // 2. Cria a venda com os dados recebidos (e vincula o customerId se houver)
         const sale = await tx.sale.create({
@@ -185,6 +188,7 @@ export class SaleController {
             discountValue: discountValue.toNumber(),
             total,
             payment: body.payment,
+            paymentStatus: body.payment === "PIX" ? "PENDENTE" : "PAGO",
             observation: body.observation,
             userId: userId,
             customerId: body.customerId || null,
@@ -274,16 +278,25 @@ export class SaleController {
           throw new HttpError(404, "Sale not found");
         }
 
+        if (sale.paymentStatus === "PENDENTE") {
+          throw new HttpError(
+            409,
+            "Não é possível excluir uma venda com pagamento pendente.",
+          );
+        }
+
         // 2. Atualizar estoque dos produtos vendidos
-        for (const item of sale.products) {
-          await tx.product.update({
-            where: { id: item.productId },
-            data: {
-              currentQuantity: {
-                increment: item.quantity, // devolve ao estoque
+        if (sale.paymentStatus !== "CANCELADO") {
+          for (const item of sale.products) {
+            await tx.product.update({
+              where: { id: item.productId },
+              data: {
+                currentQuantity: {
+                  increment: item.quantity, // devolve ao estoque
+                },
               },
-            },
-          });
+            });
+          }
         }
 
         // 3. Deletar a venda
@@ -319,6 +332,7 @@ export class SaleController {
           total: true,
         },
         where: {
+          paymentStatus: { in: ["PAGO", "PAGO_PIX"] },
           createdAt: {
             gte: startDate,
             lt: endDate,

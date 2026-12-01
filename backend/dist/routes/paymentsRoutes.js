@@ -1,5 +1,6 @@
 import express from "express";
-import { createPixPayment } from "../controllers/paymentsController.js";
+import { createPixPayment, receivePixWebhook, } from "../controllers/paymentsController.js";
 export const paymentRouter = express.Router();
-//Post /- qr code
-paymentRouter.post("/qrcode", createPixPayment);
+export const paymentWebhookRouter = express.Router();
+paymentRouter.post("/pix", createPixPayment);
+paymentWebhookRouter.post("/", receivePixWebhook);

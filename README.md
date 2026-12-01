@@ -202,6 +202,21 @@ avalie como executar tarefas agendadas em apenas um processo.
   Render, configure `DATABASE_URL` na rede privada e o Pre-Deploy Command como
   `npm run migrate:deploy`; o Render só promove a versão se as migrations
   passarem. Nunca use `.env` local como armazenamento de segredos da hospedagem.
+- Para pagamentos Pix da tela de vendas, configure no backend
+  `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET` e
+  `MERCADO_PAGO_WEBHOOK_URL`. A URL deve ser pública e, em produção, HTTPS,
+  terminando em `/payments/webhook` (por exemplo,
+  `https://api.exemplo.com/payments/webhook`). Gere o segredo em Webhooks nas
+  configurações da aplicação do Mercado Pago. O backend cria um pagamento Pix
+  vinculado à venda, mostra QR Code/código copia e cola e só muda o estado de
+  `PENDENTE` para `PAGO_PIX` após validar a assinatura da notificação e
+  confirmar o pagamento consultando a API do Mercado Pago. Aplique a migration
+  antes de iniciar a versão com essa integração.
+- Para as cobranças mensais por WhatsApp, configure `ZAPI_INSTANCE_ID`,
+  `ZAPI_TOKEN` e `ZAPI_CLIENT_TOKEN` no ambiente do backend. A rotina consulta
+  clientes com saldo devedor positivo e roda às 9h de São Paulo no quinto dia
+  útil (considerando dias de segunda a sexta, sem calendário de feriados). O
+  endpoint manual `POST /apiBilling/send-debt-reminders` exige autenticação.
 - O login grava a sessão em cookie `HttpOnly` e usa um cookie CSRF separado
   para operações que alteram dados. Use domínios próprios sob o mesmo site
   (por exemplo, `app.exemplo.com` e `api.exemplo.com`) para evitar bloqueio de

@@ -12,8 +12,15 @@ export class BillingController {
         message: "Notificações de cobrança processadas.",
         report,
       });
-    } catch (error: any) {
-      return res.status(500).json({ success: false, error: error.message });
+    } catch (error) {
+      console.error("Falha ao processar notificações de cobrança.", error);
+      return res.status(500).json({
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Falha desconhecida ao processar as cobranças.",
+      });
     }
   }
 }

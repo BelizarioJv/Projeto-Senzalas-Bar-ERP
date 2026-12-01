@@ -1,19 +1,40 @@
 import axios from "axios";
 
 export class ZapiService {
-  private instanceId = process.env.ZAPI_INSTANCE_ID;
-  private token = process.env.ZAPI_TOKEN;
-
   async sendMessage(telefone: string, mensagem: string): Promise<void> {
-    if (!this.instanceId || !this.token) {
+    const instanceId = process.env.ZAPI_INSTANCE_ID;
+    const token = process.env.ZAPI_TOKEN;
+    const clientToken = process.env.ZAPI_CLIENT_TOKEN;
+    if (!instanceId || !token || !clientToken) {
       throw new Error("Variáveis de ambiente do Z-API não configuradas.");
     }
 
-    const url = `https://api.z-api.io/instances/${this.instanceId}/token/${this.token}/send-text`;
+    const phone = normalizeBrazilianPhone(telefone);
+    const url = `https://api.z-api.io/instances/${encodeURIComponent(instanceId)}/token/${encodeURIComponent(token)}/send-text`;
 
     await axios.post(url, {
-      phone: telefone,
+      phone,
       message: mensagem,
+    }, {
+      headers: {
+        "Client-Token": clientToken,
+        "Content-Type": "application/json",
+      },
+      timeout: 15000,
     });
   }
+}
+
+function normalizeBrazilianPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (/^55\d{10,11}$/.test(digits)) {
+    return digits;
+  }
+  if (/^\d{10,11}$/.test(digits)) {
+    return `55${digits}`;
+  }
+
+  throw new Error(
+    "Telefone inválido para a Z-API; informe DDD e número brasileiro.",
+  );
 }

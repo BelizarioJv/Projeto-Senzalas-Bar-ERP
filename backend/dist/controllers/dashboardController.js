@@ -22,6 +22,7 @@ export class DashboardController {
                     total: true,
                 },
                 where: {
+                    paymentStatus: { in: ["PAGO", "PAGO_PIX"] },
                     dateTime: {
                         gte: getStartOfToday(),
                     },
@@ -32,6 +33,7 @@ export class DashboardController {
                     total: true,
                 },
                 where: {
+                    paymentStatus: { in: ["PAGO", "PAGO_PIX"] },
                     dateTime: {
                         gte: getStartOfMonth(),
                     },

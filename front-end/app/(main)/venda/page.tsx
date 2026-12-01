@@ -59,6 +59,7 @@ export default function SellPage() {
               <th className="p-2">Data</th>
               <th className="p-2">Cliente</th>
               <th className="p-2">Metodo Pagamento</th>
+              <th className="p-2">Status</th>
               <th className="p-2">Total</th>
               <th className="p-2">Açoes</th>
             </tr>
@@ -76,6 +77,7 @@ export default function SellPage() {
                   {sale.customer?.name || "—"}
                 </td>
                 <td className="p-2 text-gray-600">{sale.payment}</td>
+                <td className="p-2 text-gray-600">{sale.paymentStatus}</td>
                 <td className="p-2 text-gray-600">R$ {sale.total}</td>
                 <td>
                   <Link

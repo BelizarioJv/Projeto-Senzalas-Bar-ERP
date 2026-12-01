@@ -57,6 +57,7 @@ export class ReportsController {
                         gte: start,
                         lt: endExclusive,
                     },
+                    paymentStatus: { in: ["PAGO", "PAGO_PIX"] },
                 },
                 include: {
                     customer: {
@@ -99,7 +100,10 @@ export class ReportsController {
                 prisma.sale.aggregate({
                     _sum: { total: true },
                     _count: { id: true },
-                    where: { createdAt: dateFilter },
+                    where: {
+                        createdAt: dateFilter,
+                        paymentStatus: { in: ["PAGO", "PAGO_PIX"] },
+                    },
                 }),
                 prisma.purchase.aggregate({
                     _sum: { total: true },
@@ -177,7 +181,10 @@ export class ReportsController {
             const { startDate, endDate } = req.query;
             const { start, endExclusive } = getReportDateRange(startDate, endDate);
             const sales = await prisma.sale.findMany({
-                where: { createdAt: { gte: start, lt: endExclusive } },
+                where: {
+                    createdAt: { gte: start, lt: endExclusive },
+                    paymentStatus: { in: ["PAGO", "PAGO_PIX"] },
+                },
                 select: {
                     products: {
                         select: {

@@ -41,6 +41,15 @@ enum PaymentMethod {
   FIADO
 }
 
+//Enum para status do pagamento da venda
+enum SalePaymentStatus {
+  PENDENTE
+  PAGO
+  PAGO_PIX
+  CANCELADO
+}
+
+//Enum para status da comanda
 enum ComandaStatus {
   ABERTA
   FECHADA
@@ -227,8 +236,10 @@ model Sale {
   total         Decimal          @db.Decimal(10, 2)
   discountPercent Float 
   discountValue   Float
-  payment       PaymentMethod
   discount      Decimal?         @db.Decimal(10, 2)
+  payment       PaymentMethod
+  paymentStatus SalePaymentStatus @default(PAGO)
+  mercadoPagoPaymentId String?   @unique
   observation   String?
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt

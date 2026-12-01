@@ -5,6 +5,8 @@ import { useSaleForm } from "@/hooks/sale/useSaleForm";
 import { useCustomers } from "@/hooks/customer/useCustomers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import Image from "next/image";
+import { toast } from "sonner";
 
 import {
   Card,
@@ -31,6 +33,13 @@ export default function CreateSaleForm() {
     errors,
     productsQuery,
     createSale,
+    paymentMethod,
+    pixSaleId,
+    pixSaleStatus,
+    pixPayment,
+    isPixPaymentPending,
+    retryPixPayment,
+    startNewSale,
   } = useSaleForm();
 
   if (productsQuery.isLoading) {
@@ -265,6 +274,30 @@ export default function CreateSaleForm() {
               </div>
             </div>
 
+            {paymentMethod === "PIX" && (
+              <div className="flex flex-col gap-2">
+                <label htmlFor="pixPayerEmail" className="text-sm font-medium">
+                  E-mail do pagador
+                </label>
+                <Input
+                  id="pixPayerEmail"
+                  type="email"
+                  autoComplete="email"
+                  {...register("pixPayerEmail", {
+                    required: "Informe o e-mail do pagador para gerar o Pix.",
+                  })}
+                  className="max-w-md"
+                  placeholder="cliente@exemplo.com"
+                  disabled={pixSaleId !== null}
+                />
+                {errors.pixPayerEmail && (
+                  <span className="text-sm text-red-500">
+                    {errors.pixPayerEmail.message}
+                  </span>
+                )}
+              </div>
+            )}
+
             {/* Resumo */}
             <Card>
               <CardContent className="py-6">
@@ -282,12 +315,105 @@ export default function CreateSaleForm() {
                   className="mt-6 w-full bg-accent text-accent-foreground"
                   size="lg"
                   type="submit"
-                  disabled={createSale.isPending}>
-                  {createSale.isPending ? "Salvando..." : "Salvar Venda"}
+                  disabled={
+                    createSale.isPending ||
+                    isPixPaymentPending ||
+                    pixSaleId !== null
+                  }>
+                  {createSale.isPending
+                    ? "Salvando..."
+                    : isPixPaymentPending
+                      ? "Gerando Pix..."
+                      : pixSaleId !== null
+                        ? "Aguardando pagamento Pix..."
+                        : "Salvar Venda"}
                 </Button>
               </CardContent>
             </Card>
           </form>
+
+          {pixSaleId !== null && (
+            <Card className="mt-6">
+              <CardHeader>
+                <CardTitle>Pagamento Pix da venda #{pixSaleId}</CardTitle>
+                <CardDescription>
+                  Status: {pixSaleStatus ?? "PENDENTE"}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col items-center gap-4">
+                {pixSaleStatus === "PAGO_PIX" ? (
+                  <p className="font-semibold text-green-700">
+                    Pagamento confirmado pelo Mercado Pago.
+                  </p>
+                ) : pixSaleStatus === "CANCELADO" ? (
+                  <p className="font-semibold text-red-600">
+                    Pagamento cancelado ou rejeitado. A venda foi cancelada.
+                  </p>
+                ) : pixPayment?.qrCodeBase64 ? (
+                  <Image
+                    src={`data:image/png;base64,${pixPayment.qrCodeBase64}`}
+                    alt="QR Code Pix para pagamento"
+                    width={256}
+                    height={256}
+                    unoptimized
+                  />
+                ) : (
+                  <p>O QR Code ainda não foi gerado.</p>
+                )}
+
+                {pixSaleStatus !== "PAGO_PIX" &&
+                  pixSaleStatus !== "CANCELADO" &&
+                  pixPayment?.qrCode && (
+                    <div className="flex w-full max-w-xl flex-col gap-2">
+                      <label htmlFor="pixCopyCode" className="text-sm font-medium">
+                        Pix copia e cola
+                      </label>
+                      <textarea
+                        id="pixCopyCode"
+                        readOnly
+                        value={pixPayment.qrCode}
+                        className="min-h-24 w-full rounded border bg-background p-2 text-sm"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(
+                              pixPayment.qrCode ?? "",
+                            );
+                            toast.success("Código Pix copiado.");
+                          } catch {
+                            toast.error(
+                              "Não foi possível copiar o código Pix.",
+                            );
+                          }
+                        }}>
+                        Copiar código Pix
+                      </Button>
+                    </div>
+                  )}
+
+                {pixSaleStatus !== "PAGO_PIX" &&
+                  pixSaleStatus !== "CANCELADO" &&
+                  !pixPayment && (
+                    <Button
+                      type="button"
+                      onClick={retryPixPayment}
+                      disabled={isPixPaymentPending}>
+                      {isPixPaymentPending ? "Gerando Pix..." : "Tentar gerar Pix novamente"}
+                    </Button>
+                  )}
+
+                {(pixSaleStatus === "PAGO_PIX" ||
+                  pixSaleStatus === "CANCELADO") && (
+                  <Button type="button" onClick={startNewSale}>
+                    Iniciar nova venda
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </CardContent>
       </Card>
     </div>

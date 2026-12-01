@@ -9,7 +9,7 @@ import { supplierRouter } from "./routes/supplierRoutes.js";
 import { customerRouter } from "./routes/customerRoutes.js";
 import { purchaseRouter } from "./routes/purchaseRoutes.js";
 import { saleRouter } from "./routes/saleRoutes.js";
-import { paymentRouter } from "./routes/paymentsRoutes.js";
+import { paymentRouter, paymentWebhookRouter, } from "./routes/paymentsRoutes.js";
 import { dashboardRouter } from "./routes/dashboardRoutes.js";
 import { reportsRouter } from "./routes/reportsRoutes.js";
 import { deliveryRouter } from "./routes/deliveryRoutes.js";
@@ -47,13 +47,14 @@ app.use("/customer", authMiddleware, customerRouter);
 app.use("/supplier", authMiddleware, supplierRouter);
 app.use("/purchase", authMiddleware, purchaseRouter);
 app.use("/sale", authMiddleware, saleRouter);
+app.use("/payments/webhook", paymentWebhookRouter);
 app.use("/payments", authMiddleware, paymentRouter);
 app.use("/dashboard", authMiddleware, dashboardRouter);
 app.use("/reports", authMiddleware, reportsRouter);
 app.use("/delivery", authMiddleware, deliveryRouter);
 app.use("/tables", authMiddleware, tableRouter);
 app.use("/comandas", authMiddleware, comandaRouter);
-app.use("/apiBilling", billingRouter);
+app.use("/apiBilling", authMiddleware, billingRouter);
 // Middleware de erro
 app.use(errorHandler);
 // Evita iniciar a mesma tarefa agendada em todas as réplicas do backend.

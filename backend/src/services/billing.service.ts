@@ -8,44 +8,53 @@ export class BillingService {
     this.zapiService = new ZapiService();
   }
 
+  //Envia notificações de cobrança para clientes com saldo devedor, retornando um relatório de sucesso ou erro para cada cliente.
   async sendDebtReminders() {
-    try {
-      const customersInDebt = await prisma.customer.findMany({
-        where: {
-          debtBalance: {
-            lt: 0,
-          },
+    const customersInDebt = await prisma.customer.findMany({
+      where: {
+        debtBalance: {
+          gt: 0,
         },
-      });
+      },
+    });
+    const results: Array<{
+      clientId: number;
+      status: "SUCCESS" | "ERROR";
+      error?: string;
+    }> = [];
+    const currencyFormatter = new Intl.NumberFormat("pt-BR", {
+      style: "currency",
+      currency: "BRL",
+    });
 
-      const results = await Promise.all(
-        customersInDebt.map(async (customer) => {
-          if (!customer.phone) {
-            results.push({
-              clientId: customer.id,
-              status: "ERROR",
-              error: "Telefone não informado",
-            });
-          }
-          const message = `Olá, ${customer.name}! Lembramos que você possui um saldo devedor de R$ ${customer.debtBalance}. Assim que possivel passar aqui no bar para tomar uma com nós e acerta a contar ou se preferir fazer o pix para 31991615017`;
+    for (const customer of customersInDebt) {
+      if (!customer.phone?.trim()) {
+        results.push({
+          clientId: customer.id,
+          status: "ERROR",
+          error: "Telefone não informado",
+        });
+        continue;
+      }
 
-          try {
-            await this.zapiService.sendMessage(customer.phone!, message);
-            return { clientId: customer.id, status: "SUCCESS" };
-          } catch (error: any) {
-            return {
-              clientId: customer.id,
-              status: "ERROR",
-              error: error.message,
-            };
-          }
-        }),
-      );
+      const debt = currencyFormatter.format(Number(customer.debtBalance));
+      const message = `Olá, ${customer.name}! Você possui um saldo devedor de ${debt}. Quando puder, passe no bar para acertarmos. Se preferir, faça o Pix para 31991615017.`;
 
-      return results;
-    } catch (error: any) {
-      console.error("Erro ao buscar clientes em dívida:", error.message);
-      throw error;
+      try {
+        await this.zapiService.sendMessage(customer.phone, message);
+        results.push({ clientId: customer.id, status: "SUCCESS" });
+      } catch (error) {
+        results.push({
+          clientId: customer.id,
+          status: "ERROR",
+          error:
+            error instanceof Error
+              ? error.message
+              : "Falha desconhecida ao enviar a mensagem",
+        });
+      }
     }
+
+    return results;
   }
 }

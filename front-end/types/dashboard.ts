@@ -6,6 +6,13 @@ export interface DashboardData {
   monthSales: number;
 }
 
+//Tipagem dos dados de vendas dos ultimos 30 dias, incluindo dias sem vendas
+export interface SalesTrendPoint {
+  date: string;
+  total: number;
+  count: number;
+}
+//Tipagem dos dados de movimentações de estoque
 export interface StockMovement {
   id: number;
   movementType: "ENTRADA" | "SAIDA" | "AJUSTE";

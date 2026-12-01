@@ -5,6 +5,7 @@ export interface SaleData {
   dateTime: Date;
   total: number | string;
   payment: "DINHEIRO" | "PIX" | "CARTAO_CREDITO" | "CARTAO_DEBITO" | "FIADO";
+  paymentStatus: "PENDENTE" | "PAGO" | "PAGO_PIX" | "CANCELADO";
   discountPercent: number;
   discountValue: number;
   observation: string;
@@ -39,5 +40,14 @@ export interface SaleFormData {
   payment: "DINHEIRO" | "PIX" | "CARTAO_CREDITO" | "CARTAO_DEBITO" | "FIADO";
   discountPercent: number;
   observation?: string;
+  pixPayerEmail?: string;
   products: SaleProductForm[];
+}
+
+export interface PixPaymentData {
+  paymentId: string | null;
+  status: string | null;
+  qrCode: string | null;
+  qrCodeBase64: string | null;
+  ticketUrl: string | null;
 }

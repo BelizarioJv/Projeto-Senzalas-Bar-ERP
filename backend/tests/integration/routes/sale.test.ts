@@ -122,6 +122,7 @@ describe("sale routes", () => {
           userId: 7,
           discountValue: 2,
           payment: "PIX",
+          paymentStatus: "PENDENTE",
         }),
       }),
     );
@@ -169,6 +170,29 @@ describe("sale routes", () => {
     expect(transactionClient.product.updateMany).not.toHaveBeenCalled();
   });
 
+  it("rejects a zero-value Pix before creating a sale or changing inventory", async () => {
+    vi.mocked(transactionClient.product.findMany).mockResolvedValue([
+      {
+        id: 5,
+        name: "Free item",
+        currentQuantity: 4,
+        salePrice: 0,
+      },
+    ] as never);
+
+    const response = await authenticatedRequest(app)
+      .post("/sale")
+      .send({
+        payment: "PIX",
+        products: [{ productId: 5, quantity: 1 }],
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toContain("maior que zero");
+    expect(transactionClient.sale.create).not.toHaveBeenCalled();
+    expect(transactionClient.product.updateMany).not.toHaveBeenCalled();
+  });
+
   it("returns a sale by id", async () => {
     const sale = { id: 21, total: 20 };
     vi.mocked(prisma.sale.findUnique).mockResolvedValue(sale as never);
@@ -191,6 +215,7 @@ describe("sale routes", () => {
   it("deletes a sale and restores its products to stock", async () => {
     vi.mocked(transactionClient.sale.findUnique).mockResolvedValue({
       id: 21,
+      paymentStatus: "PAGO",
       products: [{ productId: 5, quantity: 2 }],
     } as never);
     vi.mocked(transactionClient.product.update).mockResolvedValue({} as never);
@@ -206,6 +231,36 @@ describe("sale routes", () => {
       where: { id: 5 },
       data: { currentQuantity: { increment: 2 } },
     });
+  });
+
+  it("does not delete a sale while its payment is pending", async () => {
+    vi.mocked(transactionClient.sale.findUnique).mockResolvedValue({
+      id: 21,
+      paymentStatus: "PENDENTE",
+      products: [{ productId: 5, quantity: 2 }],
+    } as never);
+
+    const response = await authenticatedRequest(app).delete("/sale/21");
+
+    expect(response.status).toBe(409);
+    expect(transactionClient.sale.delete).not.toHaveBeenCalled();
+    expect(transactionClient.product.update).not.toHaveBeenCalled();
+  });
+
+  it("does not restore stock again when deleting an already-canceled sale", async () => {
+    vi.mocked(transactionClient.sale.findUnique).mockResolvedValue({
+      id: 21,
+      paymentStatus: "CANCELADO",
+      products: [{ productId: 5, quantity: 2 }],
+    } as never);
+    vi.mocked(transactionClient.sale.delete).mockResolvedValue({
+      id: 21,
+    } as never);
+
+    const response = await authenticatedRequest(app).delete("/sale/21");
+
+    expect(response.status).toBe(200);
+    expect(transactionClient.product.update).not.toHaveBeenCalled();
   });
 
   it("returns 404 when deleting a missing sale", async () => {

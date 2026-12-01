@@ -45,6 +45,7 @@ export const SaleRequestSchema = z
 export const SaleResponseSchema = z.object({
     id: z.number().int().positive(),
     payment: paymentMethod,
+    paymentStatus: z.enum(["PENDENTE", "PAGO", "PAGO_PIX", "CANCELADO"]),
     customerId: z.number().int().positive().optional().nullable(),
     observation: z.string().optional(),
     discountPercent: z.number().optional(),

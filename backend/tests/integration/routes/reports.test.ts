@@ -20,6 +20,7 @@ vi.mock("@/database/prisma.js", () => ({
 
 const app = createAuthenticatedApp("/reports", reportsRouter);
 
+//Testes de relatórios de compras, vendas, resumo financeiro, inventário, produtos mais vendidos, comandas e mesas
 describe("reports", () => {
   beforeEach(() => {
     process.env.JWT_SECRET = testJwtSecret;
@@ -97,6 +98,7 @@ describe("reports", () => {
             gte: new Date("2026-11-01T00:00:00.000Z"),
             lt: new Date("2026-12-01T00:00:00.000Z"),
           },
+          paymentStatus: { in: ["PAGO", "PAGO_PIX"] },
         },
       }),
     );
@@ -131,6 +133,7 @@ describe("reports", () => {
             gte: new Date("2026-11-01T00:00:00.000Z"),
             lt: new Date("2026-12-01T00:00:00.000Z"),
           },
+          paymentStatus: { in: ["PAGO", "PAGO_PIX"] },
         },
       }),
     );
@@ -227,6 +230,7 @@ describe("reports", () => {
             gte: new Date("2026-11-01T00:00:00.000Z"),
             lt: new Date("2026-12-01T00:00:00.000Z"),
           },
+          paymentStatus: { in: ["PAGO", "PAGO_PIX"] },
         },
       }),
     );
