@@ -2,10 +2,22 @@ services:
   backend:
     environment:
       NODE_ENV: production
+      DATABASE_URL: "${DATABASE_URL:?Defina DATABASE_URL para conectar ao RDS}"
+    depends_on: !reset []
 
   backend-replica:
     environment:
       NODE_ENV: production
+      DATABASE_URL: "${DATABASE_URL:?Defina DATABASE_URL para conectar ao RDS}"
+    depends_on: !reset []
+
+  database:
+    profiles: ["local"]
+
+  migrate:
+    environment:
+      DATABASE_URL: "${DATABASE_URL:?Defina DATABASE_URL para conectar ao RDS}"
+    depends_on: !reset []
 
   nginx:
     ports: !override

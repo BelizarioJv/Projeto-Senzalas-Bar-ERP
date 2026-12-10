@@ -1,6 +1,8 @@
 # Configuração do Docker Compose para o ERP
 x-backend-common: &backend-common
-  build: ./backend
+  build:
+    context: ./backend
+    dockerfile: dockerfile
   restart: always
   environment: &backend-environment
     DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@database:5432/${POSTGRES_DB}?schema=public"
@@ -63,6 +65,7 @@ services:
   migrate:
     build:
       context: ./backend
+      dockerfile: dockerfile
       target: build
     profiles: ["migration"]
     env_file:

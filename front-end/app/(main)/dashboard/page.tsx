@@ -56,6 +56,7 @@ export default function DashboardPage() {
         />
       </div>
 
+      {/* Componente de graficos */}
       <DashboardCharts />
 
       {/* Movimentações */}

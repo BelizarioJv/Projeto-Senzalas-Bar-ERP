@@ -47,6 +47,7 @@ const tooltipStyle = {
   color: "var(--popover-foreground)",
 };
 
+//Componente de graficos do dashboard, incluindo grafico de faturamento por dia e grafico de produtos mais vendidos
 export function DashboardCharts() {
   const salesTrendQuery = useSalesTrend();
   const topProductsQuery = useDashboardTopProducts();
@@ -58,9 +59,7 @@ export function DashboardCharts() {
       <Card className="min-w-0">
         <CardHeader>
           <CardTitle>Faturamento por dia</CardTitle>
-          <CardDescription>
-            Vendas pagas nos últimos 30 dias
-          </CardDescription>
+          <CardDescription>Vendas pagas nos últimos 30 dias</CardDescription>
         </CardHeader>
         <CardContent>
           {salesTrendQuery.isPending ? (
@@ -82,7 +81,12 @@ export function DashboardCharts() {
                 accessibilityLayer
                 margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="salesTrendFill" x1="0" y1="0" x2="0" y2="1">
+                  <linearGradient
+                    id="salesTrendFill"
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1">
                     <stop
                       offset="5%"
                       stopColor="var(--chart-1)"

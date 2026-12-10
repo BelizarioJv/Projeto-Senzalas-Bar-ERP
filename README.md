@@ -48,6 +48,38 @@ Além de resolver um problema real de negócio, o projeto serve como laboratóri
 - Aplicação de descontos
 - Registro da forma de pagamento
 
+### 🪑 Gestão de Mesas
+
+- Cadastro de mesas com número e capacidade
+- Visualização do status da mesa: ativa, inativa ou em atendimento
+- Controle das mesas disponíveis para abertura de comandas
+- Ativação e desativação de mesas cadastradas
+- Acesso direto à comanda aberta de cada mesa
+
+### 🧾 Gestão de Comandas
+
+- Abertura de comandas vinculadas às mesas
+- Controle dos itens consumidos em cada atendimento
+- Acompanhamento de quantidade, preço unitário e subtotal dos itens
+- Cálculo automático do total da comanda
+- Cancelamento de itens
+- Consulta de comandas abertas, fechadas e canceladas
+- Encerramento e pagamento das comandas
+- Atualização automática do estoque nas movimentações relacionadas às comandas
+- Histórico completo com data de abertura e fechamento
+
+### 📊 Relatórios
+
+- Relatório de vendas por período
+- Relatório de compras por período
+- Relatório financeiro com receita, despesas e lucro líquido
+- Relatório dos produtos mais vendidos
+- Relatório de posição de estoque
+- Alerta de produtos com estoque baixo
+- Relatório de comandas por status e período
+- Relatório por mesa com quantidade de comandas e faturamento fechado
+- Exportação dos relatórios em PDF
+
 ### 📊 Dashboard
 
 - Total de produtos cadastrados
@@ -68,29 +100,53 @@ Além de resolver um problema real de negócio, o projeto serve como laboratóri
 
 ### Backend
 
-- Node.js
-- Express
-- TypeScript
+- Node.js 22
+- Express 5
+- TypeScript 5
 - Prisma ORM
 - PostgreSQL
-- Zod
 - REST API
-- JWT token
+- Zod
+- JWT
+- bcryptjs
+- Helmet
+- CORS
+- Express Rate Limit
+- Swagger UI e OpenAPI
+- Mercado Pago SDK
+- AWS SDK para S3
+- Multer
+- node-cron
+- Vitest e Supertest
 - Docker
 
 ### Frontend
 
-- Next.js
-- React
-- TypeScript
-- TailwindCSS
+- Next.js 16
+- React 18
+- TypeScript 5
+- Tailwind CSS 4
 - Axios
-- TanStack Query
+- TanStack React Query
 - React Hook Form
+- shadcn/ui
+- Radix UI
+- Recharts
+- jsPDF e jsPDF-AutoTable
+- Lucide React
+- Sonner
+- next-themes
 
 ### Banco de Dados
 
 - PostgreSQL
+- Prisma Migrate
+
+### Infraestrutura e DevOps
+
+- Docker e Docker Compose
+- Nginx
+- AWS S3
 
 ---
 
@@ -124,31 +180,84 @@ src/
 
 ## 🗄️ Modelagem do Sistema
 
-Principais entidades:
+O sistema utiliza relacionamentos entre usuários, clientes, fornecedores,
+produtos, compras, vendas, mesas, comandas e movimentações de estoque.
 
-- User
-- Customer
-- Product
-- Category
-- Supplier
-- Purchase
-- PurchaseProduct
-- Sale
-- SaleItem
-- StockMovement
+### Principais entidades
 
-Relacionamentos modelados utilizando Prisma ORM e PostgreSQL.
+- **User:** usuário responsável pelas operações realizadas no sistema.
+- **Customer:** cliente cadastrado e seu saldo devedor.
+- **Supplier:** fornecedor e dados comerciais utilizados nas compras.
+- **BarTable:** mesa, número, capacidade e situação de ativação.
+- **Comanda:** atendimento vinculado a uma mesa, com status, total e datas de abertura e fechamento.
+- **ComandaItem:** item consumido em uma comanda, com quantidade, preço unitário e subtotal.
+- **Product:** produto, categoria, unidade de medida, preços, estoque atual e mínimo e imagens.
+- **Purchase:** compra realizada, fornecedor, forma de pagamento e usuário responsável.
+- **PurchaseProduct:** relacionamento entre compra e produto, com quantidade e valor.
+- **Sale:** venda realizada, cliente, forma e status do pagamento, descontos e usuário responsável.
+- **SaleProducts:** relacionamento entre venda e produto, com quantidade, preço e subtotal.
+- **StockMovement:** entrada, saída ou ajuste de estoque associado aos produtos e às operações realizadas.
+
+### Principais relacionamentos
+
+- Um usuário pode registrar compras, vendas e produtos.
+- Um cliente pode estar associado a várias vendas.
+- Um fornecedor pode estar associado a várias compras.
+- Uma mesa pode possuir várias comandas ao longo do tempo.
+- Uma comanda pertence a uma mesa e contém vários itens de consumo.
+- Uma compra contém vários produtos e atualiza o estoque.
+- Uma venda contém vários produtos e atualiza o estoque.
+- Produtos podem participar de compras, vendas, comandas e movimentações de estoque.
+- Movimentações de estoque podem estar associadas a uma compra, venda, comanda ou ajuste manual.
+
+Os relacionamentos e tipos de dados são modelados com Prisma ORM e persistidos
+no PostgreSQL.
 
 ---
+
+## 🔌 Integrações
+
+### Mercado Pago
+
+- Geração de pagamentos PIX vinculados às vendas
+- Identificação da venda por referência externa
+- Uso de chave de idempotência para evitar cobranças duplicadas
+- Recebimento de notificações por webhook
+- Atualização do status da venda de acordo com o pagamento
+
+### AWS S3
+
+- Upload das imagens dos produtos
+- Armazenamento das imagens com chaves organizadas por produto
+- Validação dos formatos JPEG, PNG e WebP
+- Geração temporária de URLs assinadas para leitura das imagens
+- Exclusão das imagens vinculadas aos produtos
+
+### Documentação da API
+
+- Documentação interativa com Swagger UI
+- Definição dos endpoints em OpenAPI
+- Validação das requisições com Zod
+
+### Infraestrutura
+
+- PostgreSQL executado em rede interna no Docker Compose
+- Duas instâncias do backend distribuídas pelo Nginx
+- Balanceamento de carga com `least_conn`
+- Serviços HTTP expostos no host exclusivamente pelo Nginx
+
+---
+
 ## 🐳 Docker Compose e Nginx
 
-O Compose do ERP inicia PostgreSQL, duas instâncias do backend e o Nginx. O
-Nginx é o único serviço HTTP publicado no host e distribui as requisições entre
-as instâncias do backend usando `least_conn`.
+O Compose padrão inicia PostgreSQL local, duas instâncias do backend e Nginx.
+Em produção, o override desativa o banco local e aponta as instâncias do backend
+para o RDS. Em ambos os casos, o Nginx é o único serviço HTTP publicado no host
+e distribui as requisições entre as instâncias do backend usando `least_conn`.
 
 ```text
-Aplicação web → localhost:8080 → Nginx → backend / backend-replica
-                                      └→ PostgreSQL (usado pelos backends)
+Desenvolvimento: Aplicação → Nginx → backend / backend-replica → PostgreSQL local
+Produção:        Aplicação → Nginx → backend / backend-replica → Amazon RDS
 ```
 
 Na pasta `ERP`, copie os arquivos `.env.example` para `.env`, configure os
@@ -167,16 +276,40 @@ frontend não precisa mudar. A documentação Swagger fica em
 O PostgreSQL fica somente na rede interna do Compose; para inspecioná-lo, use
 `docker compose exec database psql -U "$POSTGRES_USER" "$POSTGRES_DB"`.
 
-O Compose espera o PostgreSQL e os backends ficarem saudáveis antes de iniciar
+No Compose padrão, o PostgreSQL e os backends ficam saudáveis antes de iniciar
 os serviços dependentes. A tarefa diária que verifica as cobranças mensais roda
 somente na instância `backend`, evitando execução duplicada pela réplica.
-Dentro dos containers, o Compose substitui a URL local do banco pela conexão ao
-serviço `database`, usando as credenciais `POSTGRES_*` do arquivo `ERP/.env`.
+No perfil local, o Compose configura a URL do banco para o serviço `database`,
+usando as credenciais `POSTGRES_*` do arquivo `ERP/.env`.
 
 O rate limiter da API ainda mantém contadores em memória por instância; assim,
 os limites não são globais quando há mais de uma réplica. Para produção, use
 um armazenamento compartilhado para o rate limiter (por exemplo, Redis) e
 avalie como executar tarefas agendadas em apenas um processo.
+
+### Usar PostgreSQL no Amazon RDS
+
+O Prisma conecta ao RDS por meio de `DATABASE_URL`; o AWS SDK não é usado para
+acessar o banco. No arquivo `ERP/.env` (ignorado pelo Git), configure a URL com
+o endpoint, o banco e as credenciais do RDS:
+
+```env
+DATABASE_URL=postgresql://USUARIO:SENHA_CODIFICADA@ENDPOINT_RDS:5432/NOME_BANCO?schema=public&sslmode=require
+```
+
+Codifique caracteres especiais da senha conforme a codificação de URL. Na AWS,
+mantenha o RDS em uma subnet privada e permita a porta 5432 no Security Group do
+RDS somente a partir do Security Group da EC2. O override de produção usa essa
+URL para as duas instâncias do backend e para as migrations, sem iniciar o
+PostgreSQL local do Compose.
+
+Com o `DATABASE_URL` configurado e os certificados TLS disponíveis em
+`ERP/certs/`, aplique as migrations e inicie os serviços:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile migration run --rm migrate
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+```
 
 ### Publicação e autenticação em produção
 
@@ -273,7 +406,6 @@ npm test
 npm run test:watch
 ```
 
-
 ## 🎯 Objetivos do Projeto
 
 - Aplicar conceitos de desenvolvimento Full Stack
@@ -287,33 +419,10 @@ npm run test:watch
 
 ## 📈 Próximas Implementações
 
-### 📊 
-- Controle de mesas
-- Pedidos vinculados às mesas
-- cliente vinculados à mesa
+### 🧾 Integração com NFC-e
 
-### 🪑 Gestão de Mesas
-- Controle de mesas
-- Pedidos vinculados às mesas
-- cliente vinculados à mesa
-
-### 📊 Relatórios Avançados
-
-- Produtos mais vendidos
-- Faturamento por período
-- Compras por fornecedor
-- Evolução do estoque
-
-### 📉 Dashboard Avançado
-
-- Gráficos de vendas
-- Indicadores financeiros
-- Métricas operacionais
-
-### 📱 Responsividade
-
-- Interface otimizada para tablets
-- Interface otimizada para dispositivos móveis
+- Entrada de produtos por meio da leitura e importação de notas fiscais de consumidor eletrônica (NFC-e)
+- Integração das vendas com a emissão de NFC-e
 
 ---
 
@@ -323,8 +432,7 @@ Este projeto marca um ponto decisivo na minha trajetória como desenvolvedor, re
 
 Durante o desenvolvimento, aprofundei meus conhecimentos em arquitetura de software, APIs REST, ORM, bancos de dados relacionais, validação de dados, integração entre frontend e backend e na construção de sistemas escaláveis e robustos.
 
-Para mim, este projeto tem um significado especial: ele evidencia minha evolução. O que antes era apenas uma ideia distante, quando eu ainda aprendia HTML, hoje se transformou em um sistema completo, onde enfrento desafios muito maiores e mais complexos. É uma prova concreta de como dedicação e aprendizado contínuo podem transformar imaginação em realidade.
----
+## Para mim, este projeto tem um significado especial: ele evidencia minha evolução. O que antes era apenas uma ideia distante, quando eu ainda aprendia HTML, hoje se transformou em um sistema completo, onde enfrento desafios muito maiores e mais complexos. É uma prova concreta de como dedicação e aprendizado contínuo podem transformar imaginação em realidade.
 
 ### 👨‍💻 Desenvolvido por
 
