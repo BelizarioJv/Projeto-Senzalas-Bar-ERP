@@ -29,7 +29,7 @@ import {
   configureServer,
   loginRateLimiter,
   requestSecurityMiddleware,
-} from "./config/server.config.js";
+} from "./infrastructure/server.config.js";
 import { prisma } from "./database/prisma.js";
 
 const app = express();

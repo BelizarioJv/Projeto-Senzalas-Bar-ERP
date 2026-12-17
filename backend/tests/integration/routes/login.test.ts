@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { errorHandler } from "@/middlewares/errorMiddleware.js";
-import { loginRateLimiter } from "@/config/server.config.js";
+import { loginRateLimiter } from "@/infrastructure/server.config.js";
 import { loginRouter } from "@/routes/loginRoutes.js";
 import { prisma } from "@/database/prisma.js";
 
@@ -59,8 +59,8 @@ describe("POST /login", () => {
         expect.stringContaining("HttpOnly"),
       ]),
     );
-    const sessionCookie = cookies.find(
-      (cookie: string) => cookie.startsWith("erp_session="),
+    const sessionCookie = cookies.find((cookie: string) =>
+      cookie.startsWith("erp_session="),
     );
     expect(sessionCookie).toContain("HttpOnly");
     const sessionToken = sessionCookie

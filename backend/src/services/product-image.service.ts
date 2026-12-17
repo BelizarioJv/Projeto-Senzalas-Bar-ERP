@@ -4,7 +4,7 @@ import {
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
 import { randomUUID } from "node:crypto";
-import { s3 } from "../config/s3.js";
+import { s3 } from "../database/s3.js";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const bucket = process.env.AWS_S3_BUCKET_NAME;

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   configureServer,
   requestSecurityMiddleware,
-} from "@/config/server.config.js";
+} from "@/infrastructure/server.config.js";
 
 const app = express();
 configureServer(app);
